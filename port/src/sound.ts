@@ -54,6 +54,7 @@ export class GameSound {
   private theme1: Howl;
   private theme2: Howl;
   private themeSelect = 1;
+  private numTimesMain = 1;
   private currentTheme: Howl;
 
   private engine: EngineType;
@@ -74,7 +75,6 @@ export class GameSound {
     this.push = new Howl({
       src: this.src("push.wav"),
       preload: this.canLoad("push.wav"),
-      loop: true,
     });
     this.boat = new Howl({
       src: this.src("boat.wav"),
@@ -347,15 +347,16 @@ export class GameSound {
 
     if (this.engine === EngineType.CCSR) {
       this.theme.on("end", () => {
-        //console.log("ON END", this.themeSelect);
-        const t = [this.theme1, this.theme2][this.themeSelect - 1];
-        this.currentTheme = t;
-        t.play();
-        this.themeSelect = this.themeSelect == 1 ? 2 : 1;
+        const choice = Math.floor(Math.random() * 3);
+        if (choice === 0) {
+          this.playMainTheme();
+        } else {
+          this.playChangeTheme(choice === 1 ? this.theme1 : this.theme2);
+        }
       });
 
-      this.theme1.on("end", playMain);
-      this.theme2.on("end", playMain);
+      this.theme1.on("end", () => this.playMainTheme());
+      this.theme2.on("end", () => this.playMainTheme());
     }
     else if (this.engine === EngineType.Scooby) {
       this.theme.on("end", () => {
@@ -363,6 +364,7 @@ export class GameSound {
         if (this.themeSelect++ >= 2) {
           // console.log("ON END")
           this.themeSelect = 1;
+          this.currentTheme = this.theme1;
           this.theme1.play();
         }
         else {
@@ -371,6 +373,22 @@ export class GameSound {
       });
       this.theme1.on("end", playMain);
     }
+  }
+
+  private playMainTheme() {
+    this.numTimesMain++;
+    if (this.numTimesMain > 2) {
+      this.playChangeTheme(Math.random() < 0.5 ? this.theme1 : this.theme2);
+      return;
+    }
+    this.currentTheme = this.theme;
+    this.theme.play();
+  }
+
+  private playChangeTheme(theme: Howl) {
+    this.numTimesMain = 0;
+    this.currentTheme = theme;
+    theme.play();
   }
 
   public playTheme() {

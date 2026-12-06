@@ -38,6 +38,7 @@ export class Player implements MovableGameObject {
   public characterDirection: PlayerDirection;
   public scoobyDirection: PlayerDirection;
   public frameOfAnimation: number;
+  public skipScoobyStep = false;
   private posX: number;
   private posY: number;
 
@@ -118,7 +119,11 @@ export class Player implements MovableGameObject {
     }
 
     if (this.game.engineType === EngineType.Scooby) {
-      this.updateScooby();
+      if (this.skipScoobyStep) {
+        this.skipScoobyStep = false;
+      } else {
+        this.updateScooby();
+      }
     }
 
     this.game.sound.walk.pause();
@@ -145,25 +150,14 @@ export class Player implements MovableGameObject {
 
     if (this.game.engineType === EngineType.Scooby) {
       this.scoobyDirection = PlayerDirection.RIGHT;
-      this.scooby.position.set(this.posX - 32, this.posY);
-      this.updateScooby();
+      this.scooby.position.set(this.posX - 48, this.posY + 17);
+      this.skipScoobyStep = false;
+      this.setScoobyInFront(false);
     }
   }
 
   private isPerpendicular(dir: PlayerDirection) {
-    // console.log("scoob: ", this.scoobyDirection, "shag: ", dir)
-    switch (this.scoobyDirection) {
-      case PlayerDirection.UP:
-      case PlayerDirection.DOWN: {
-        return [PlayerDirection.LEFT, PlayerDirection.RIGHT].includes(dir);
-      }
-      case PlayerDirection.LEFT:
-      case PlayerDirection.RIGHT: {
-        return [PlayerDirection.UP, PlayerDirection.DOWN].includes(dir);
-      }
-      default:
-        return false;
-    }
+    return dir === PlayerDirection.UP || dir === PlayerDirection.DOWN;
   }
 
   private getScoobyOffset(
@@ -180,23 +174,14 @@ export class Player implements MovableGameObject {
       | "pRight"
       | "pBottom";
 
-    /*
-      the Y offsets used to be +/-17 instead of 16,
-      but this caused a bug in the conditional in a different function,
-      causing it to be off by one and make scooby alternate between up/down
-      when walking sideways. Changing the Y value fixes this issue.
-      This whole scooby code is a giant dumpster fire anyway,
-      but we want to support those games and they aren't coming out with more,
-      so who cares
-    */
     const scoobyOffsetList: { [key in scoobyOffset]: Pos } = {
-      left: { x: 48, y: 16 },
+      left: { x: 48, y: 17 },
       top: { x: 0, y: 60 },
-      right: { x: -48, y: 16 },
+      right: { x: -48, y: 17 },
       bottom: { x: 0, y: -60 },
-      pLeft: { x: 48, y: 16 },
+      pLeft: { x: 48, y: 17 },
       pTop: { x: 0, y: 0 },
-      pRight: { x: -48, y: 16 },
+      pRight: { x: -48, y: 17 },
       pBottom: { x: 0, y: 0 },
     };
 
@@ -226,9 +211,19 @@ export class Player implements MovableGameObject {
   }
 
   private scoobyCanMove(thisRect: Rect): boolean {
-    const scoob = this.scooby.position;
-    const scoobRect = this.getCollisionRectAtPoint(scoob.x, scoob.y);
-    return !intersect(scoobRect, thisRect);
+    return !intersect(getSpriteRect(this.scooby), thisRect);
+  }
+
+  private setScoobyInFront(inFront: boolean) {
+    const parent = this.scooby.parent;
+    if (!parent || parent !== this.sprite.parent) {
+      return;
+    }
+    const scoobyIndex = parent.getChildIndex(this.scooby);
+    const shaggyIndex = parent.getChildIndex(this.sprite);
+    if (inFront !== scoobyIndex > shaggyIndex) {
+      parent.swapChildren(this.scooby, this.sprite);
+    }
   }
 
   private scoobyGetDelta(shaggyLoc: Pos, thisOffset: Pos): Pos {
@@ -277,39 +272,23 @@ export class Player implements MovableGameObject {
     const thisLoc: Pos = this.nextPos;
     const thisDir = this.characterDirection;
     const thisFrame = this.frameOfAnimation;
-    const thisSpeed = this.speed;
-    let thisRect = this.getCollisionRectAtPoint(thisLoc.x, thisLoc.y);
+    const thisRect = getSpriteRect(this.sprite, thisLoc);
 
     const isPerpendicular = this.isPerpendicular(thisDir);
     const thisOffset = this.getScoobyOffset(thisDir, isPerpendicular);
-    // console.log("\n scooby dir:", this.scoobyDirection)
-    // console.log("chardir: ", this.characterDirection, "is perp:", isPerpendicular)
-    // console.log("offset", thisOffset)
 
-    // If scooby's collision rectangle isn't in the players, move him
     if (this.scoobyCanMove(thisRect)) {
-      // console.log("thisLoc: ", thisLoc)
       const thisDelta = this.scoobyGetDelta(thisLoc, thisOffset);
-      const scooby = this.scooby.position;
-      const newLoc: Pos = {
-        x: scooby.x + thisDelta.x,
-        y: this.scooby.y + thisDelta.y,
-      };
-      // console.log("delta:", thisDelta)
-      thisRect = this.getCollisionRectAtPoint(
-        newLoc.x + thisDelta.x,
-        newLoc.y + thisDelta.y
-      );
       const newDir = this.scoobyGetDir(thisDelta);
       if (newDir !== null) {
         this.scoobyDirection = newDir;
         this.scooby.texture = this.getScoobyTexture(newDir, thisFrame)!;
         this.scooby.position.x += thisDelta.x;
         this.scooby.position.y += thisDelta.y;
+        this.setScoobyInFront(newDir === PlayerDirection.UP);
       }
     } else {
-      // sprite(me.spriteNum).locZ = me.spriteNum
-      // me.pDelta = thisSpeed
+      this.setScoobyInFront(false);
     }
   }
 
@@ -375,4 +354,17 @@ export class Player implements MovableGameObject {
 
     return arr.join(".") + ".png";
   }
+}
+
+function getSpriteRect(sprite: PIXI.Sprite, pos?: Pos): Rect {
+  const x = pos ? pos.x : sprite.position.x;
+  const y = pos ? pos.y : sprite.position.y;
+  const width = sprite.texture.width;
+  const height = sprite.texture.height;
+  return {
+    x: x - width * sprite.anchor.x,
+    y: y - height * sprite.anchor.y,
+    width,
+    height,
+  };
 }

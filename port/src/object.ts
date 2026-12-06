@@ -11,13 +11,6 @@ import {
   Rect,
 } from "./types";
 
-export const MOVE_DIRECTIONS: [number, number][] = [
-  [0, -1],
-  [-1, 0],
-  [0, 1],
-  [1, 0],
-];
-
 /**
  * Generic class for a game Object.
  *
@@ -152,27 +145,35 @@ export class GameObject implements IGameObject, MovableGameObject {
   }
 
   public getMoveBounds(): Rect {
-    // bounds for each side seem to be taken from
-    // the edge of the sprite + n * 16
-    // where n is the move number
     const move = this.data.move;
+    const mapX = this.mapOffsetX * 32 * 13;
+    const mapY = this.mapOffsetY * 32 * 10;
+    const halfWidth = Math.trunc(this.width / 2);
+    const halfHeight = Math.trunc(this.height / 2);
 
-    const t = 16;
+    const left = Math.max(
+      mapX,
+      mapX + (this.location[0] - move.L) * 16 - halfWidth
+    );
+    const top = Math.max(
+      mapY,
+      mapY + (this.location[1] - move.U) * 16 - halfHeight
+    );
+    const right = Math.min(
+      mapX + 32 * 13,
+      mapX + (this.location[0] + move.R) * 16 + halfWidth
+    );
+    const bottom = Math.min(
+      mapY + 32 * 10,
+      mapY + (this.location[1] + move.D) * 16 + halfHeight
+    );
 
-    const top = this.originalPosY - move.U * t;
-    const bottom = this.originalPosY + this.height + move.D * t;
-
-    const left = this.originalPosX - move.L * t;
-    const right = this.originalPosX + this.width + move.R * t;
-
-    const bounds: Rect = {
+    return {
       x: left,
       y: top,
-      height: bottom - top,
       width: right - left,
+      height: bottom - top,
     };
-
-    return bounds;
   }
 
   public isVisible() {

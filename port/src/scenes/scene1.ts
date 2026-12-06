@@ -132,7 +132,7 @@ export class Scene1 extends GameScene {
   public exit(): void {
     this.game.sound.playTheme();
     this.game.inventory.setMode(InventoryMode.NORMAL);
-    this.game.player.setMapAndPosition("0304", 10, 17);
+    this.game.player.setMapAndPosition("0304", 8, 17);
   }
 
   public init(): void {

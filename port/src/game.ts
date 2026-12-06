@@ -3,7 +3,7 @@ import { Viewport } from "pixi-viewport";
 import { Loader } from "pixi.js";
 import Hammer from "hammerjs";
 import { loadAssets } from "./load";
-import { GameObject, MOVE_DIRECTIONS } from "./object";
+import { GameObject } from "./object";
 import {
   FilmLoopData,
   GameData,
@@ -80,6 +80,7 @@ export class Game {
   public script: EpisodeScript;
 
   public filmLoopObjects: GameObject[] = [];
+  private namedObjects: GameObject[] = [];
   public filmLoopData: FilmLoopData = {};
 
   private scenes: { name: string; scene: GameScene }[] = [];
@@ -259,6 +260,7 @@ export class Game {
   public closeScene() {
     if (this.currentScene) {
       this.currentScene.exit();
+      this.resetMapObjects(this.player.currentMap);
       this.player.setStatus(PlayerStatus.MOVE);
       this.viewport.visible = true;
       this.currentScene.container.visible = false;
@@ -355,14 +357,6 @@ export class Game {
       (obj) => obj.data.move.COND == GameObjectMoveCond.AUTO
     );
 
-    const pushers = this.movingObjects.filter(
-      (o) => o.data.move.COND == GameObjectMoveCond.PUSH
-    );
-
-    if (pushers.length == 0) {
-      this.sound.push.pause();
-    }
-
     this.lastUpdate = now;
 
     // Update film loop objects with next frame texture
@@ -370,6 +364,7 @@ export class Game {
 
     if (this.player.status == PlayerStatus.MOVE) {
       this.updateAutoMoveObjects();
+      this.updateNameChecks();
     }
 
     if (this.introScreen.inIntro) {
@@ -413,54 +408,106 @@ export class Game {
   }
 
   public updateAutoMoveObjects() {
-    // Direction is always incremented counter clockwise
     const pp = this.player.getPosition();
-    const playerRect = this.player.getCollisionRectAtPoint(pp.x, pp.y);
+    const ps = this.player.sprite;
+    const playerRect: Rect = {
+      x: pp.x - ps.width / 2,
+      y: pp.y - ps.height / 2,
+      width: ps.width,
+      height: ps.height,
+    };
 
     for (const obj of this.movingObjects) {
-      // Initialize movers
-      if (obj.moveDirection == -1) {
-        obj.speed = 4;
-        obj.moveDirection = randBetween(0, MOVE_DIRECTIONS.length - 1);
+      const directions = getAutoMoveDirections(obj);
+      if (directions.length === 0) {
+        continue;
       }
 
-      // If we have reached our destination
-      if (obj.posX == obj.movePos.x && obj.posY == obj.movePos.y) {
-        const i = obj.moveDirection + 1;
-        obj.moveDirection = i >= MOVE_DIRECTIONS.length ? 0 : i;
-        const bounds = obj.getMoveBounds();
-        const dx =
-          randBetween(0, Math.floor(bounds.width / obj.speed)) * obj.speed;
-        const dy =
-          randBetween(0, Math.floor(bounds.width / obj.speed)) * obj.speed;
-        const movePos = {
-          x: obj.posX + MOVE_DIRECTIONS[obj.moveDirection][0] * dx,
-          y: obj.posY + MOVE_DIRECTIONS[obj.moveDirection][1] * dy,
-        };
-        obj.movePos = movePos;
-      } else {
-        // We are not where we want to be, try to step forward.
-        const [dx, dy] = MOVE_DIRECTIONS[obj.moveDirection];
-        const bounds = obj.getMoveBounds();
-        const nextPos = this.posAfterDeltaMove(obj, dx, dy);
-        const nextRect: Rect = {
-          x: nextPos.x,
-          y: nextPos.y,
-          width: obj.width,
-          height: obj.height,
-        };
+      obj.speed = 4;
+      if (obj.moveDirection < 0 || obj.moveDirection >= directions.length) {
+        obj.moveDirection = randBetween(0, directions.length - 1);
+      }
 
-        const inPlayer = intersect(obj.getRect(), playerRect);
-        const willBeInPlayer = intersect(nextRect, playerRect);
+      const pickNewDirection = () => {
+        obj.moveDirection = (obj.moveDirection + 1) % directions.length;
+      };
 
+      if (!obj.isVisible()) {
+        pickNewDirection();
+        continue;
+      }
+
+      const [dx, dy] = directions[obj.moveDirection];
+      const nextPos = this.posAfterDeltaMove(obj, dx, dy);
+      const nextRect: Rect = {
+        x: nextPos.x,
+        y: nextPos.y,
+        width: obj.width,
+        height: obj.height,
+      };
+
+      if (
+        !rectAinRectB(nextRect, obj.getMoveBounds()) ||
+        !this.canMoveGameObject(obj, nextPos)
+      ) {
+        pickNewDirection();
+        continue;
+      }
+
+      const inPlayer = intersect(obj.getRect(), playerRect);
+      if (!inPlayer && intersect(nextRect, playerRect)) {
+        pickNewDirection();
+        continue;
+      }
+
+      obj.initMove({ x: obj.posX, y: obj.posY }, nextPos);
+
+      if (randBetween(1, 20) === 1) {
+        pickNewDirection();
+      }
+    }
+  }
+
+  private updateNameChecks() {
+    for (const obj of this.namedObjects) {
+      if (!obj.isVisible()) {
+        continue;
+      }
+      const name = obj.data.item.name;
+      if (this.inventory.has(name)) {
+        continue;
+      }
+      const objRect = obj.getRect();
+      const objLoc = getObjectLoc(obj);
+      for (const other of this.namedObjects) {
         if (
-          rectAinRectB(nextRect, bounds) &&
-          (inPlayer || (!inPlayer && !willBeInPlayer)) &&
-          this.canMoveGameObject(obj, nextPos)
+          other === obj ||
+          !other.isVisible() ||
+          other.mapName !== obj.mapName ||
+          other.data.item.name !== name ||
+          this.inventory.has("got" + name)
         ) {
-          obj.initMove(obj.nextPos, nextPos);
-        } else {
-          obj.movePos = obj.nextPos;
+          continue;
+        }
+        const otherRect = other.getRect();
+        const otherCompare = isShapeObject(other)
+          ? {
+              x: otherRect.x + Math.trunc(otherRect.width / 2),
+              y: otherRect.y + Math.trunc(otherRect.height / 2),
+            }
+          : getObjectLoc(other);
+        const otherLoc = getObjectLoc(other);
+        const sameLoc =
+          otherCompare.x === objLoc.x && otherCompare.y === objLoc.y;
+        const insideRect =
+          otherLoc.x >= objRect.x &&
+          otherLoc.x < objRect.x + objRect.width &&
+          otherLoc.y >= objRect.y &&
+          otherLoc.y < objRect.y + objRect.height;
+        if (sameLoc || insideRect) {
+          this.inventory.names.push(name);
+          this.inventory.addAct("got" + name);
+          break;
         }
       }
     }
@@ -535,14 +582,24 @@ export class Game {
       return false;
     }
 
+    const testRect: Rect =
+      gameObj.data.item.type == GameObjectType.CHAR
+        ? {
+            x: newRect.x + 2,
+            y: newRect.y + 2,
+            width: newRect.width - 4,
+            height: newRect.height - 4,
+          }
+        : newRect;
+
     const collisionObject = this.gameObjects.find(
       (obj) =>
         obj !== gameObj &&
         obj.isVisible() &&
-        obj.data.item.type != GameObjectType.ITEM &&
-        obj.data.item.type != GameObjectType.FLOR &&
-        obj.data.item.type != GameObjectType.WATER &&
-        intersect(newRect, obj.getRect())
+        obj.mapName === gameObj.mapName &&
+        (obj.data.item.type == GameObjectType.WALL ||
+          obj.data.item.type == GameObjectType.CHAR) &&
+        intersect(testRect, obj.getRect())
     );
 
     // If we aren't going to hit anything, return true
@@ -607,21 +664,21 @@ export class Game {
         if (!m.plrObj && m.plrAct) {
           if (this.inventory.has(m.plrAct)) {
             message = m.text;
-            //break;
+            break;
           }
           continue;
         }
         if (m.plrObj && !m.plrAct) {
           if (this.inventory.has(m.plrObj)) {
             message = m.text;
-            //break;
+            break;
           }
           continue;
         }
         if (m.plrObj && m.plrAct) {
           if (this.inventory.has(m.plrObj) && this.inventory.has(m.plrAct)) {
             message = m.text;
-            //break;
+            break;
           }
         }
       }
@@ -645,10 +702,12 @@ export class Game {
 
     let getItem = false;
     let condIndex = -1;
+    let itemSoundName = "";
 
     if (conds.length > 0) {
       for (const c of conds) {
         condIndex++;
+        itemSoundName = c.giveObj;
         if (!c.hasObj && !c.hasAct) {
           // console.log("!hasObj && !hasAct");
           getItem = true;
@@ -698,48 +757,33 @@ export class Game {
           this.inventory.displayBarItem(c.giveObj);
         }
 
-        // fugly scooby hack
-        if (this.engineType === EngineType.Scooby) {
-          if (c.giveObj === "nobats") {
-            this.sound.soundBank["bunch_o_bats"].stop();
-          }
+        if (this.engineType === EngineType.Scooby && c.giveObj === "nobats") {
+          this.stopScoobyItemSounds();
         }
 
-        this.sign.setOnClose(() => {
-          // for some reason I have to wrap this in a timeout
-          // or else the inventory won't display...
-          // stupid bugs, but who cares at this point
-          // I'm not going to be the one who figures out
-          // why it doesn't work the normal way
-          setTimeout(() => {
-            this.inventory.openInventory(c.giveObj);
-          }, 1);
-        });
+        if (!this.inventory.banned.has(c.giveObj)) {
+          this.sign.setOnClose(() => {
+            // for some reason I have to wrap this in a timeout
+            // or else the inventory won't display...
+            // stupid bugs, but who cares at this point
+            // I'm not going to be the one who figures out
+            // why it doesn't work the normal way
+            setTimeout(() => {
+              this.inventory.openInventory(c.giveObj);
+            }, 1);
+          });
+        }
       }
       if (c.giveAct && !this.inventory.has(c.giveAct)) {
         this.inventory.addAct(c.giveAct);
       }
     }
 
-    let inWater = false;
-
-    /*
-      Name check
-      the engine has a feature where if you interact
-      with an object that has something in 'name',
-      you get it added to your inventory.
-
-      From what I can tell, this is only ever utilized
-      in episode 1 in map 0501 where you push the tree
-      to get the bananas.
-    */
-    const name = collisionObject.data.item.name;
-    if (name && !name.includes("=")) {
-      if (!this.inventory.has(name)) {
-        this.inventory.names.push(name);
-        this.inventory.addAct("got" + name);
-      }
+    if (this.engineType === EngineType.Scooby && message) {
+      this.sign.setOnClose(() => this.playScoobyItemSound(itemSoundName));
     }
+
+    let inWater = false;
 
     // Switch over object type and handle each case differently
     switch (collisionObject.data.item.type) {
@@ -770,9 +814,10 @@ export class Game {
             };
             collisionObject.initMove(lastPos, toPos);
             this.movingObjects.push(collisionObject);
-            this.sound.push.play();
+            this.sound.once(this.sound.push);
             break;
           }
+          return;
         }
         if (collisionObject.data.item.type == GameObjectType.WALL && !message) {
           if (this.engineType !== EngineType.Scooby) {
@@ -828,6 +873,7 @@ export class Game {
             const y = coords[3];
             this.script.onNewMap(map);
             this.setMap(map);
+            this.resetMapObjects(map);
             this.player.setMapAndPosition(map, x, y);
             this.camera.snapCameraToMap(map);
 
@@ -912,9 +958,14 @@ export class Game {
 
       this.script.onNewMap(nextMap.mapName);
 
+      if (this.engineType === EngineType.Scooby) {
+        this.stopScoobyItemSounds();
+        this.player.skipScoobyStep = true;
+      }
+
       this.player.lastMap = this.player.currentMap;
       this.player.currentMap = nextMap.mapName;
-      this.resetMovableObjects(this.player.lastMap);
+      this.resetMapObjects(this.player.currentMap);
       this.camera.panToMap(this.player.currentMap);
     } else {
       const lastPos = this.player.getPosition();
@@ -962,18 +1013,16 @@ export class Game {
       showObj = hasItem || hasAct ? false : true;
     }
 
-    if (secret && !object.isVisible()) {
+    if (
+      secret &&
+      !object.isVisible() &&
+      object.mapName === this.player.currentMap
+    ) {
       this.sound.once(this.sound.secret);
+    }
 
-      // shitty hack for scooby
-      if (this.engineType === EngineType.Scooby) {
-        if (this.inventory.items.includes("seebats")) {
-          this.sound.dynamicSoundOnce("bunch_o_bats");
-        }
-        if (this.inventory.items.includes("max")) {
-          this.sound.dynamicSoundOnce("ghost_02");
-        }
-      }
+    if (showObj && !object.isVisible()) {
+      this.resetObjectPosition(object);
     }
 
     object.setVisible(showObj);
@@ -985,15 +1034,37 @@ export class Game {
     this.gameObjects.splice(index, 1);
   }
 
-  private resetMovableObjects(mapName: string) {
+  private playScoobyItemSound(itemName: string) {
+    const sound = SCOOBY_ITEM_SOUNDS[itemName];
+    if (sound) {
+      this.sound.soundBank[sound]?.play();
+    }
+  }
+
+  private stopScoobyItemSounds() {
+    Object.values(SCOOBY_ITEM_SOUNDS).forEach((sound) =>
+      this.sound.soundBank[sound]?.stop()
+    );
+  }
+
+  private resetObjectPosition(obj: GameObject) {
+    const pos = { x: obj.originalPosX, y: obj.originalPosY };
+    obj.inWalkingAnimation = false;
+    obj.lastPos = pos;
+    obj.nextPos = pos;
+    obj.movePos = pos;
+    obj.setPosition(pos.x, pos.y);
+  }
+
+  private resetMapObjects(mapName: string) {
     this.gameObjects
       .filter(
         (obj) =>
-          obj.data.move.COND == GameObjectMoveCond.PUSH &&
           obj.mapName == mapName &&
+          obj.data.move.COND != GameObjectMoveCond.NONE &&
           (obj.posX != obj.originalPosX || obj.posY != obj.originalPosY)
       )
-      .map((obj) => obj.setPosition(obj.originalPosX, obj.originalPosY));
+      .forEach((obj) => this.resetObjectPosition(obj));
   }
 
   public keyPressed(key: Key): boolean {
@@ -1142,6 +1213,11 @@ export class Game {
       return obj.data.move.COND === GameObjectMoveCond.AUTO;
     });
 
+    this.namedObjects = this.gameObjects.filter((obj) => {
+      const name = obj.data.item.name;
+      return name && !name.includes("=");
+    });
+
     console.log("Game objects: " + this.gameObjects.length);
     console.log("Scene objects: " + this.worldContainer.children.length);
   }
@@ -1253,6 +1329,35 @@ export function getMapOffset(mapName: string) {
   return {
     x: parseInt(xIndex) - 1,
     y: parseInt(yIndex) - 1,
+  };
+}
+
+const SCOOBY_ITEM_SOUNDS: { [item: string]: string } = {
+  seebats: "bunch_o_bats",
+  max: "ghost_02",
+};
+
+function getAutoMoveDirections(obj: GameObject): [number, number][] {
+  const move = obj.data.move;
+  const directions: [number, number][] = [];
+  if (move.U) directions.push([0, -1]);
+  if (move.L) directions.push([-1, 0]);
+  if (move.D) directions.push([0, 1]);
+  if (move.R) directions.push([1, 0]);
+  return directions;
+}
+
+function isShapeObject(obj: GameObject) {
+  return obj.member.toLowerCase().includes("tile");
+}
+
+function getObjectLoc(obj: GameObject): Pos {
+  if (isShapeObject(obj)) {
+    return { x: obj.posX, y: obj.posY };
+  }
+  return {
+    x: obj.posX + Math.round(obj.width / 2),
+    y: obj.posY + Math.round(obj.height / 2),
   };
 }
 

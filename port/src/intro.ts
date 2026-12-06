@@ -23,7 +23,11 @@ export class Intro {
 
     this.message.texture = getMemberTexture(tex)!;
     this.resize(game);
-    game.sound.message.play();
+    if (this.episode.includes("scooby")) {
+      game.sound.dynamicSoundOnce("pipe.organ");
+    } else {
+      game.sound.message.play();
+    }
     if (this.episode === "dexter") {
       game.sound.playTheme();
     }

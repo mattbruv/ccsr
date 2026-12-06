@@ -9,6 +9,8 @@ import {
 } from "./game";
 import { PlayerStatus } from "./player";
 
+const USEFUL_ITEMS = ["gum", "ducktape", "bandaid", "sock", "tape"];
+
 const DEXTER_BAR_HEIGHT = 64;
 const DEXTER_SLOT_X = [207, 250, 293, 337];
 const DEXTER_SLOT_Y = 33;
@@ -166,7 +168,11 @@ export class GameInventory {
             this.selection.delete(item);
           } else {
             if (this.selection.size < 5) {
-              this.selection.add(item);
+              if (USEFUL_ITEMS.includes(item)) {
+                this.selection = new Set([item, ...this.selection]);
+              } else {
+                this.selection.add(item);
+              }
             }
           }
 
@@ -174,7 +180,7 @@ export class GameInventory {
             return this.itemData.find((i) => i.key == item)?.name;
           });
 
-          this.textElement.innerText = description.join(", ");
+          this.textElement.innerText = description.join(",");
         }
       });
 
