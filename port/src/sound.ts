@@ -1,5 +1,22 @@
 import { Howl } from "howler";
 import { EngineType } from "./game";
+const DEXTER_THEMES = [
+  "wwf_intro_screen",
+  "wwf_theme_01",
+  "wwf_asian_01",
+  "wwf_latin_01",
+];
+
+const DEXTER_SOUNDS = [
+  "bloop",
+  "chimes",
+  "discover",
+  "message",
+  "push",
+  "walk",
+  ...DEXTER_THEMES,
+];
+
 export class GameSound {
   public walk: Howl;
   public boat: Howl;
@@ -50,52 +67,67 @@ export class GameSound {
     this.root = root;
 
     this.walk = new Howl({
-      src: root + "walk.wav",
+      src: this.src("walk.wav"),
+      preload: this.canLoad("walk.wav"),
       loop: true,
     });
     this.push = new Howl({
-      src: root + "push.wav",
+      src: this.src("push.wav"),
+      preload: this.canLoad("push.wav"),
       loop: true,
     });
     this.boat = new Howl({
-      src: root + "boat.wav",
+      src: this.src("boat.wav"),
+      preload: this.canLoad("boat.wav"),
       loop: true,
     });
     this.bump = new Howl({
-      src: root + "bump.wav",
+      src: this.src("bump.wav"),
+      preload: this.canLoad("bump.wav"),
     });
     this.chimes = new Howl({
-      src: root + "chimes.wav",
+      src: this.src("chimes.wav"),
+      preload: this.canLoad("chimes.wav"),
     });
     this.message = new Howl({
-      src: root + "message.wav",
+      src: this.src("message.wav"),
+      preload: this.canLoad("message.wav"),
     });
     this.secret = new Howl({
-      src: root + "discover.wav",
+      src: this.src("discover.wav"),
+      preload: this.canLoad("discover.wav"),
     });
     this.correct = new Howl({
-      src: root + "correct.wav",
+      src: this.src("correct.wav"),
+      preload: this.canLoad("correct.wav"),
     });
     this.incorrect = new Howl({
-      src: root + "incorrect.wav",
+      src: this.src("incorrect.wav"),
+      preload: this.canLoad("incorrect.wav"),
     });
     this.click = new Howl({
-      src: root + "click.wav",
+      src: this.src("click.wav"),
+      preload: this.canLoad("click.wav"),
     });
     this.win = new Howl({
-      src: root + "win.wav",
+      src: this.src("win.wav"),
+      preload: this.canLoad("win.wav"),
     });
     this.lose = new Howl({
-      src: root + "lose.wav",
+      src: this.src("lose.wav"),
+      preload: this.canLoad("lose.wav"),
     });
     this.theme = new Howl({
-      src: root + "theme.main.wav",
+      src: this.src("theme.main.wav"),
+      preload: this.canLoad("theme.main.wav"),
     });
     this.theme1 = new Howl({
-      src: root + "theme.change.1.wav",
+      src: this.src("theme.change.1.wav"),
+      preload: this.canLoad("theme.change.1.wav"),
     });
     this.theme2 = new Howl({
-      src: root + "theme.change.2.wav",
+      src: this.src("theme.change.2.wav"),
+      preload: this.canLoad("theme.change.2.wav"),
     });
 
     // Episode 1
@@ -186,9 +218,52 @@ export class GameSound {
       this.theme1 = this.soundBank["music_haunted_loop_02"];
     }
 
+    if (engine === EngineType.Dexter) {
+      for (const sound of DEXTER_SOUNDS) {
+        this.soundBank[sound] = new Howl({
+          src: root + sound + ".wav",
+          loop: DEXTER_THEMES.includes(sound),
+        });
+      }
+      this.theme = this.soundBank["wwf_intro_screen"];
+    }
+
     this.currentTheme = this.theme;
 
     this.initTheme();
+  }
+
+  private src(file: string) {
+    if (this.engine === EngineType.Dexter && file === "bump.wav") {
+      return this.root + "bloop.wav";
+    }
+    return this.root + file;
+  }
+
+  private canLoad(file: string) {
+    if (this.engine !== EngineType.Dexter) {
+      return true;
+    }
+    const name = file.replace(".wav", "");
+    return DEXTER_SOUNDS.includes(name) || file === "bump.wav";
+  }
+
+  public setTheme(sound: string) {
+    const next = this.soundBank[sound];
+    if (!next) {
+      return;
+    }
+    if (next !== this.currentTheme) {
+      this.currentTheme.stop();
+      this.currentTheme = next;
+    }
+    if (!next.playing()) {
+      next.play();
+    }
+  }
+
+  public stopTheme() {
+    this.currentTheme.stop();
   }
 
   public dynamicSoundOnce(sound: string) {
@@ -210,6 +285,7 @@ export class GameSound {
     this.theme.volume(level);
     this.theme1.volume(level);
     this.theme2.volume(level);
+    DEXTER_THEMES.forEach((t) => this.soundBank[t]?.volume(level));
   }
 
   public setVolumeMaster(level: number) {
@@ -248,7 +324,11 @@ export class GameSound {
     ];
 
     Object.entries(this.soundBank)
-      .filter(sound => !sound[0].includes("music_haunted_loop"))
+      .filter(
+        (sound) =>
+          !sound[0].includes("music_haunted_loop") &&
+          !DEXTER_THEMES.includes(sound[0])
+      )
       .forEach(sound => sounds.push(sound[1]));
 
     sounds.map((s) => s?.volume(level));
@@ -299,7 +379,10 @@ export class GameSound {
 
   public isThemePlaying() {
     return (
-      this.theme.playing() || this.theme1.playing() || this.theme2.playing()
+      this.currentTheme.playing() ||
+      this.theme.playing() ||
+      this.theme1.playing() ||
+      this.theme2.playing()
     );
   }
 

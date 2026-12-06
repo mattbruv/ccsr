@@ -1,0 +1,19 @@
+{
+    "walkIntoWater": "You can't just walk into water!!!",
+    "noItems": "",
+    "inventory": [],
+    "scene": {
+        "africa.start.head": "Mission Brief",
+        "africa.start.blurb": "Welcome to the grasslands of southern Africa, the home of the endangered white rhino. Help save the mighty rhino by finding all the traps scattered throughout the grasslands.",
+        "africa.end.head": "Did You Know?",
+        "africa.end.blurb": "•  A white rhino is as fast as a racehorse but four times heavier.\n\n•  The white rhino is the same color as the black rhino; they're actually both light grey.\n\nThanks for joining in the effort to preserve the white rhino.  You can learn more about them at www.worldwildlife.org.  Are you ready to visit China?!",
+        "china.start.head": "Mission Brief",
+        "china.start.blurb": "Your next mission takes place in the bamboo forests of China, the habitat of the giant panda. It has become difficult for some pandas to find food.  Locate any bamboo within the area and share it with those who need it!",
+        "china.end.head": "Did You Know",
+        "china.end.blurb": "•  Pandas spend as much as 14 hours a day eating.\n\n•  Pandas can grow to 6 feet tall and weigh up to 300 pounds.\n\nPat yourself on the back, because these pandas will eat well for now.  To learn more about them, visit www.worldwildlife.org.  Let's see what awaits us in the rain forest.",
+        "forest.start.head": "Mission Brief",
+        "forest.start.blurb": "You are now in the rain forest of Africa, home to many animals including the mandrill, a relative of the baboon. Mandrills are some of the largest monkeys on the planet, yet encroaching deforestation is threatening their existence. Sounds like a job for the Eco-Trek 5000!",
+        "forest.end.head": "Did You Know",
+        "forest.end.blurb": "•  Mandrills travel in small family units, with only one male leader per group.\n\n•  A troop or family of mandrills can number 50 or more."
+    }
+}

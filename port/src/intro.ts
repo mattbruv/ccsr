@@ -19,10 +19,14 @@ export class Intro {
     let tex = "summer.instructs." + this.episode.toString().padStart(2, "0");
     if (this.episode === "scooby-1") tex = "scooby instructions 01"
     if (this.episode === "scooby-2") tex = "scooby instructions 02"
+    if (this.episode === "dexter") tex = "instructions_wwf";
 
     this.message.texture = getMemberTexture(tex)!;
     this.resize(game);
     game.sound.message.play();
+    if (this.episode === "dexter") {
+      game.sound.playTheme();
+    }
 
     this.message.interactive = true;
     this.message.buttonMode = true;
@@ -34,15 +38,19 @@ export class Intro {
 
   public close(game: Game) {
     this.message.visible = false;
-    game.sound.playTheme();
     this.inIntro = false;
+    game.script.onIntroClose();
   }
 
   public resize(game: Game) {
     const w = game.app.renderer.width;
     const h = game.app.renderer.height;
 
-    if (w > h) {
+    if (this.episode === "dexter") {
+      const rect = game.camera.getScreenMapRect();
+      this.message.width = rect.width;
+      this.message.height = rect.height;
+    } else if (w > h) {
       const ratio = this.message.width / this.message.height;
       const height = h * 0.75;
       this.message.height = height;

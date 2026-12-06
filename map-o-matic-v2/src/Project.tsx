@@ -31,6 +31,10 @@ export const EPISODE_DATA = [
         title: "Scooby Doo and the Hollywood Horror: Part 2",
         filename: "scooby-2.zip",
     },
+    {
+        title: "Dexter's Laboratory: Operation Preservation",
+        filename: "dexter.zip",
+    },
 ];
 
 const example_files = EPISODE_DATA.map(x => ({

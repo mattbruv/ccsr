@@ -13,10 +13,6 @@ export function loadAssets(
       url: root + "ep" + episodeNumber + ".json",
     },
     {
-      name: "ending",
-      url: root + "ep" + episodeNumber + "_ending.json",
-    },
-    {
       name: `map`,
       url: root + "map" + episodeNumber + ".json",
     },
@@ -29,6 +25,13 @@ export function loadAssets(
       url: root + language + "/messages.json",
     },
   ];
+
+  if (episodeNumber !== "dexter") {
+    assets.push({
+      name: "ending",
+      url: root + "ep" + episodeNumber + "_ending.json",
+    });
+  }
 
   if (language !== "en") {
     assets.push({

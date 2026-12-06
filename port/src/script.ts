@@ -6,6 +6,12 @@ export abstract class EpisodeScript {
   abstract init(): void;
   abstract onNewMap(nextMap: string): void;
 
+  public onIntroClose(): void {
+    this.game.sound.playTheme();
+  }
+
+  public resize(): void {}
+
   constructor(game: Game) {
     this.game = game;
   }

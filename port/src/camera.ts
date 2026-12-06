@@ -41,6 +41,9 @@ export class GameCamera {
   }
 
   public setCameraMode(mode: CameraMode) {
+    if (this.game.engineType === EngineType.Dexter) {
+      mode = CameraMode.PAN_BETWEEN_MAPS;
+    }
     this.cameraMode = mode;
     console.log("set to", CameraMode[mode]);
   }
@@ -57,7 +60,10 @@ export class GameCamera {
     // console.log(w, h, w > h, w / h, rect);
     const scaleX = w / rect.width;
     const scaleY = h / rect.height;
-    const scale = w > h ? scaleY : scaleX;
+    let scale = w > h ? scaleY : scaleX;
+    if (this.game.engineType === EngineType.Dexter) {
+      scale = Math.min(scaleX, scaleY);
+    }
     this.game.viewport.scale.set(scale);
     this.scaleX = scale;
     this.scaleY = scale;
@@ -185,8 +191,27 @@ export class GameCamera {
     console.log("BOUNDS: ", this.cameraBounds);
   }
 
+  public getScreenMapRect(): Rect {
+    const width = MAP_WIDTH * this.scaleX;
+    const height = MAP_HEIGHT * this.scaleY;
+    return {
+      x: Math.round((this.screenWidth - width) / 2),
+      y: Math.round((this.screenHeight - height) / 2),
+      width,
+      height,
+    };
+  }
+
   private getMapCameraXY(mapName: string): Pos {
     const data = getMapRect(mapName);
+
+    if (this.game.engineType === EngineType.Dexter) {
+      const screen = this.getScreenMapRect();
+      return {
+        x: Math.round(screen.x - data.x * this.scaleX),
+        y: Math.round(screen.y - data.y * this.scaleY),
+      };
+    }
 
     let x = -data.x * this.game.viewport.scale.x;
     let y = -data.y * this.game.viewport.scale.y;

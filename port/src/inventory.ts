@@ -3,10 +3,15 @@ import {
   EngineType,
   Game,
   getMemberTexture,
+  MAP_HEIGHT,
   UI_HEIGHT_PERCENT,
   UI_WIDTH_PERCENT,
 } from "./game";
 import { PlayerStatus } from "./player";
+
+const DEXTER_BAR_HEIGHT = 64;
+const DEXTER_SLOT_X = [207, 250, 293, 337];
+const DEXTER_SLOT_Y = 33;
 
 export enum InventoryMode {
   NORMAL,
@@ -55,6 +60,11 @@ export class GameInventory {
 
   private onCloseCallback: (() => void) | undefined;
 
+  private barSlots: PIXI.Sprite[] = [];
+  private barCount = 0;
+  private barItemName = "";
+  private barItemMember = "";
+
   public selection: Set<string> = new Set();
   public banned: Set<string> = new Set();
 
@@ -64,11 +74,6 @@ export class GameInventory {
     this.sprite = new PIXI.Sprite();
     this.spriteInstructions = new PIXI.Sprite();
     this.spriteSelectedItem = new PIXI.Sprite();
-
-    this.sprite.interactive = true;
-    this.sprite.on("touchstart", () => {
-      this.closeInventory();
-    })
 
     this.girlOrder = new PIXI.Sprite();
 
@@ -87,6 +92,13 @@ export class GameInventory {
     this.textElement.style.fontStretch = "condensed";
 
     this.adaptiveScale = true;
+
+    if (engine !== EngineType.Dexter) {
+      this.sprite.interactive = true;
+      this.sprite.on("touchstart", () => {
+        this.closeInventory();
+      });
+    }
 
     document.getElementById("game-container")?.appendChild(this.textElement);
   }
@@ -200,6 +212,11 @@ export class GameInventory {
     this.sprite.anchor.set(0.5, 0.5);
     this.sprite.visible = false;
 
+    if (this.engine === EngineType.Dexter) {
+      this.initDexterBar();
+      return;
+    }
+
     this.originalHeight = this.sprite.height;
     this.originalWidth = this.sprite.width;
 
@@ -232,6 +249,59 @@ export class GameInventory {
     this.sprite.addChild(this.girlOrder);
 
     this.resize();
+  }
+
+  private initDexterBar() {
+    this.sprite.texture = getMemberTexture("WWF_DEX_BAR_BLUE")!;
+    this.sprite.anchor.set(0, 0);
+    this.sprite.visible = false;
+
+    for (const x of DEXTER_SLOT_X) {
+      const slot = new PIXI.Sprite();
+      slot.anchor.set(0.5, 0.5);
+      slot.position.set(x, DEXTER_SLOT_Y);
+      slot.visible = false;
+      this.barSlots.push(slot);
+      this.sprite.addChild(slot);
+    }
+
+    const stage = this.game.app.stage;
+    stage.addChildAt(this.sprite, stage.getChildIndex(this.game.viewport) + 1);
+    this.resize();
+  }
+
+  public setBarItem(itemName: string, member: string) {
+    this.barItemName = itemName;
+    this.barItemMember = member;
+  }
+
+  public setBarVisible(visible: boolean) {
+    this.sprite.visible = visible;
+  }
+
+  public resetBar() {
+    this.barCount = 0;
+    this.barSlots.forEach((slot) => (slot.visible = false));
+  }
+
+  public displayBarItem(itemKey: string) {
+    if (!this.barItemName || !itemKey.includes(this.barItemName)) {
+      return;
+    }
+    if (this.barCount >= this.barSlots.length) {
+      return;
+    }
+    const slot = this.barSlots[this.barCount++];
+    slot.texture = getMemberTexture(this.barItemMember)!;
+    slot.visible = true;
+  }
+
+  private resizeDexterBar() {
+    const rect = this.game.camera.getScreenMapRect();
+    const scale = this.game.camera.scaleX;
+    const barTop = (MAP_HEIGHT - DEXTER_BAR_HEIGHT) * scale;
+    this.sprite.position.set(rect.x, rect.y + barTop);
+    this.sprite.scale.set(scale, scale);
   }
 
   public initItems(itemData: GameInventoryItemData[]) {
@@ -274,9 +344,8 @@ export class GameInventory {
   }
 
   public openInventory(selectItem?: string) {
-
-    // Scooby games don't have a UI for the inventory
-    if (this.engine == EngineType.Scooby) {
+    // Scooby games don't have a UI for the inventory, neither do dexter
+    if (this.engine != EngineType.CCSR) {
       return;
     }
 
@@ -357,7 +426,7 @@ export class GameInventory {
   }
 
   public closeInventory() {
-    if (this.engine === EngineType.Scooby) {
+    if (this.engine !== EngineType.CCSR) {
       return;
     }
 
@@ -401,6 +470,11 @@ export class GameInventory {
   }
 
   public resize() {
+    if (this.engine === EngineType.Dexter) {
+      this.resizeDexterBar();
+      return;
+    }
+
     const width = this.game.app.renderer.screen.width;
     const height = this.game.app.renderer.screen.height;
     const x = Math.round(width / 2);
