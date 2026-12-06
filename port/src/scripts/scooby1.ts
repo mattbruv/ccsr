@@ -61,29 +61,12 @@ export class Scooby1 extends EpisodeScript {
       The devs appeared to put invisible walls in front of both ghosts.
       The problem is that the ghosts clip into them in my version, causing them not to move.
     */
-    const ghost1 = this.game.gameObjects.find(o => o.mapName === "0204" && o.member === "block.39");
-    if (ghost1) {
-      ghost1.width = 60;
-      /*
-      ghost1.lastPos.x += 2;
-      ghost1.movePos.x += 2;
-      ghost1.setPosition(ghost1.posX + 2, ghost1.posY)
-      */
-      //ghost1.inWalkingAnimation = true;
-      //ghost1.data.move.L = 0;
-      //ghost1.data.move.R = 0;
-    }
-    const ghost2 = this.game.gameObjects.find(o => o.mapName === "0104" && o.member === "block.41");
-    if (ghost2) {
-      ghost2.data.move.L = 0;
-      ghost2.data.move.R = 0;
-      //ghost2.data.item.visi.visiAct = "";
-    }
-
-    const wall = this.game.gameObjects.find(o => o.mapName === "0104" && o.height === 208);
-    if (wall) {
-      wall.width = 10;
-    }
+    const ghosts = this.game.gameObjects.filter(
+      (o) =>
+        (o.mapName === "0204" && o.member === "block.39") ||
+        (o.mapName === "0104" && o.member === "block.41")
+    );
+    ghosts.forEach((ghost) => ghost.moveOrigin(1, 0));
 
     // remove any objects in top right map
     this.game.gameObjects = this.game.gameObjects.filter(o => o.mapName !== "0401");

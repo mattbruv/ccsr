@@ -35,8 +35,8 @@ export class GameObject implements IGameObject, MovableGameObject {
   public posX: number;
   public posY: number;
 
-  public readonly originalPosX: number;
-  public readonly originalPosY: number;
+  public originalPosX: number;
+  public originalPosY: number;
 
   private visible = true;
 
@@ -142,6 +142,16 @@ export class GameObject implements IGameObject, MovableGameObject {
   public endMove() {
     this.inWalkingAnimation = false;
     this.setPosition(this.nextPos.x, this.nextPos.y);
+  }
+
+  public moveOrigin(dx: number, dy: number) {
+    this.originalPosX += dx;
+    this.originalPosY += dy;
+    const pos = { x: this.originalPosX, y: this.originalPosY };
+    this.lastPos = pos;
+    this.nextPos = pos;
+    this.movePos = pos;
+    this.setPosition(pos.x, pos.y);
   }
 
   public getMoveBounds(): Rect {
